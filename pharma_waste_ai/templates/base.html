@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-mark">PW</div>
+            <div>
+                <div class="brand-title">PHARMA WASTE AI</div>
+                <div class="brand-sub">Healthcare Analytics Suite</div>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav">
+            <div class="nav-section-label">Overview</div>
+            <a href="{{ url_for('main.dashboard') }}" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                <span>Executive Dashboard</span>
+            </a>
+
+            <div class="nav-section-label">AI &amp; Analytics Modules</div>
+            <a href="{{ url_for('modules.drug_discovery_page') }}" class="nav-link {% if active_page == 'drug_discovery' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6l-5 8a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-8V3"/></svg>
+                <span>Drug Discovery</span>
+            </a>
+            <a href="{{ url_for('modules.clinical_trials_page') }}" class="nav-link {% if active_page == 'clinical_trials' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>
+                <span>Clinical Trials</span>
+            </a>
+            <a href="{{ url_for('modules.manufacturing_page') }}" class="nav-link {% if active_page == 'manufacturing' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+                <span>Manufacturing Quality</span>
+            </a>
+            <a href="{{ url_for('modules.pharmacovigilance_page') }}" class="nav-link {% if active_page == 'pharmacovigilance' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg>
+                <span>Pharmacovigilance</span>
+            </a>
+            <a href="{{ url_for('modules.supply_chain_page') }}" class="nav-link {% if active_page == 'supply_chain' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                <span>Supply Chain</span>
+            </a>
+
+            {% if active_user and active_user.role == 'admin' %}
+            <div class="nav-section-label">Governance</div>
+            <a href="{{ url_for('admin.admin_panel') }}" class="nav-link {% if active_page == 'admin' %}active{% endif %}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                <span>Admin Panel</span>
+            </a>
+            {% endif %}
+        </nav>
+
+        {% if active_user %}
+        <div class="sidebar-footer">
+            <div class="user-chip">
+                <div>
+                    <div class="user-meta-name">{{ active_user.full_name }}</div>
+                    <div class="user-meta-role">{{ active_user.role }} Role</div>
+                </div>
+                <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-gold" title="Sign Out">Logout</a>
+            </div>
+        </div>
+        {% endif %}
+    </aside>
+
+    <!-- Main Wrapper -->
+    <div class="main-wrapper">
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="mobile-menu-btn" type="button" onclick="toggleSidebar()" aria-label="Toggle navigation">☰</button>
+                <div class="page-title-block">
+                    <h1>{% block page_heading %}Pharma Waste AI{% endblock %}</h1>
+                    <p>{% block page_subheading %}Pharmaceutical AI &amp; Analytics Platform{% endblock %}</p>
+                </div>
+            </div>
+            <div class="topbar-actions">
+                <span class="gold-pill">Synthetic Demo Dataset</span>
+                {% if active_user %}
+                <span class="badge badge-purple">{{ active_user.username }} ({{ active_user.role }})</span>
+                {% endif %}
+            </div>
+        </header>
+
+        <div class="disclaimer-banner">
+            <strong>Disclaimer:</strong>
+            <span>{{ demo_disclaimer }}</span>
+        </div>
+
+        <main class="content-container">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+
+<!-- Universal Human Review Modal -->
+<div class="modal-backdrop" id="review-modal">
+    <div class="modal-dialog">
+        <h3 id="review-modal-title" style="margin:0 0 8px; color:var(--purple-900);">Human Review Decision</h3>
+        <p style="margin:0 0 12px; font-size:13px; color:var(--text-secondary);">
+            All AI/rule-based outputs require human oversight. Your decision and note will be recorded in the audit log.
+        </p>
+        <div class="form-group" style="margin-bottom:16px;">
+            <label for="review-modal-note">Reviewer Note (optional)</label>
+            <textarea id="review-modal-note" class="form-control" placeholder="Enter justification, QA observation, or protocol note..."></textarea>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-outline" onclick="closeReviewModal()">Cancel</button>
+            <button type="button" id="review-modal-submit" class="btn btn-primary" onclick="submitReviewModal()">Save Decision</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

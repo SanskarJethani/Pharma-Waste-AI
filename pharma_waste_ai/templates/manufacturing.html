@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Manufacturing Quality — {{ app_name }}{% endblock %}
+{% block page_heading %}Manufacturing Quality &amp; Anomaly Detection{% endblock %}
+{% block page_subheading %}Scikit-learn IsolationForest telemetry monitoring across simulated GMP production batches{% endblock %}
+
+{% block content %}
+<div class="transparency-box">
+    <strong>Model Transparency:</strong> {{ model_meta.algorithm }} trained on {{ model_meta.training_data }}.
+    Nominal demo bands: Temp 19–25°C, Pressure 99–104 kPa, Humidity 35–55%, pH 6.7–7.5.
+</div>
+
+<div class="grid-2">
+    <!-- Sensor Reading Evaluation Form -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Scan Simulated Batch Sensor Telemetry</h3>
+                <p class="card-subtitle">Submit temperature, pressure, humidity &amp; pH for anomaly detection</p>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="presetSensor('normal')">Preset Normal</button>
+                <button type="button" class="btn btn-sm btn-gold" onclick="presetSensor('alert')">Preset Excursion</button>
+            </div>
+        </div>
+        <form onsubmit="submitBatchScan(event)">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="mfg-prod">Product Name</label>
+                    <input type="text" id="mfg-prod" class="form-control" required value="Atorvastatin 20mg">
+                </div>
+                <div class="form-group">
+                    <label for="mfg-line">Facility Line</label>
+                    <select id="mfg-line" class="form-control">
+                        <option>Cleanroom Line A</option>
+                        <option>Bioreactor B2</option>
+                        <option>Sterile Fill C1</option>
+                        <option>Tableting Suite B</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="mfg-temp">Temperature (°C)</label>
+                    <input type="number" step="0.1" id="mfg-temp" class="form-control" required value="22.1">
+                </div>
+                <div class="form-group">
+                    <label for="mfg-press">Pressure (kPa)</label>
+                    <input type="number" step="0.1" id="mfg-press" class="form-control" required value="101.4">
+                </div>
+                <div class="form-group">
+                    <label for="mfg-hum">Humidity (%)</label>
+                    <input type="number" step="0.1" id="mfg-hum" class="form-control" required value="45.2">
+                </div>
+                <div class="form-group">
+                    <label for="mfg-ph">pH Level</label>
+                    <input type="number" step="0.01" id="mfg-ph" class="form-control" required value="7.10">
+                </div>
+            </div>
+            <div style="margin-top:16px;">
+                <button type="submit" class="btn btn-primary">Run Anomaly Detection</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Sensor Telemetry Chart -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Batch Sensor Telemetry &amp; Anomaly Risk</h3>
+                <p class="card-subtitle">Temperature (°C) and Humidity (%) across simulated batches</p>
+            </div>
+        </div>
+        <div class="chart-box"><canvas id="chartMfgTelemetry"></canvas></div>
+    </div>
+</div>
+
+<!-- Batches Table -->
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title">Monitored Manufacturing Batches ({{ batches|length }})</h3>
+            <p class="card-subtitle">Normal vs Alert status with warning diagnostics and QA review actions</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Batch &amp; Line</th>
+                    <th>Sensor Readings</th>
+                    <th>Anomaly Score</th>
+                    <th>Status</th>
+                    <th>Warning / Diagnostics</th>
+                    <th>Human Review</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in batches %}
+                <tr>
+                    <td>
+                        <div class="mono" style="font-weight:700; color:var(--purple-900);">{{ b.batch_code }}</div>
+                        <strong>{{ b.product_name }}</strong>
+                        <div style="font-size:11.5px; color:var(--text-muted);">{{ b.facility_line }}</div>
+                    </td>
+                    <td class="mono" style="font-size:11.5px; white-space:nowrap;">
+                        Temp: {{ b.temperature_c }}°C | Press: {{ b.pressure_kpa }} kPa<br>
+                        Humidity: {{ b.humidity_pct }}% | pH: {{ b.ph_level }}
+                    </td>
+                    <td class="mono"><strong>{{ "%.3f"|format(b.anomaly_score) }}</strong></td>
+                    <td><span class="badge badge-{{ b.quality_status|lower }}">{{ b.quality_status }}</span></td>
+                    <td style="max-width:340px; font-size:12px; color:var(--text-secondary);">{{ b.warning_message }}</td>
+                    <td>
+                        <div id="review-status-batch-{{ b.id }}">
+                            <span class="badge badge-{{ b.review_status|lower }}">{{ b.review_status }}</span>
+                            {% if b.reviewed_by %}
+                            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">by {{ b.reviewed_by }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="review-actions">
+                            <button type="button" class="btn btn-sm btn-confirm" onclick="openReviewModal('batch', {{ b.id }}, 'Confirmed', '{{ b.batch_code }}')">Confirm</button>
+                            <button type="button" class="btn btn-sm btn-reject" onclick="openReviewModal('batch', {{ b.id }}, 'Rejected', '{{ b.batch_code }}')">Reject</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const batchRows = {{ batches | tojson }}.slice().reverse();
+if (typeof Chart !== "undefined") {
+    new Chart(document.getElementById("chartMfgTelemetry"), {
+        type: "line",
+        data: {
+            labels: batchRows.map(b => b.batch_code),
+            datasets: [
+                {
+                    label: "Temp (°C)",
+                    data: batchRows.map(b => b.temperature_c),
+                    borderColor: "#6d28d9",
+                    backgroundColor: "rgba(109, 40, 217, 0.12)",
+                    tension: 0.3,
+                    fill: false
+                },
+                {
+                    label: "Humidity (%)",
+                    data: batchRows.map(b => b.humidity_pct),
+                    borderColor: "#d4af37",
+                    backgroundColor: "rgba(212, 175, 55, 0.12)",
+                    tension: 0.3,
+                    fill: false
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom" } }
+        }
+    });
+}
+
+function presetSensor(mode) {
+    if (mode === "normal") {
+        document.getElementById("mfg-temp").value = "22.0";
+        document.getElementById("mfg-press").value = "101.3";
+        document.getElementById("mfg-hum").value = "44.8";
+        document.getElementById("mfg-ph").value = "7.10";
+    } else {
+        document.getElementById("mfg-temp").value = "29.6";
+        document.getElementById("mfg-press").value = "106.4";
+        document.getElementById("mfg-hum").value = "66.5";
+        document.getElementById("mfg-ph").value = "7.95";
+    }
+}
+
+async function submitBatchScan(e) {
+    e.preventDefault();
+    const payload = {
+        product_name: document.getElementById("mfg-prod").value,
+        facility_line: document.getElementById("mfg-line").value,
+        temperature_c: document.getElementById("mfg-temp").value,
+        pressure_kpa: document.getElementById("mfg-press").value,
+        humidity_pct: document.getElementById("mfg-hum").value,
+        ph_level: document.getElementById("mfg-ph").value,
+    };
+    try {
+        const res = await apiJson("/api/manufacturing/evaluate", {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+        showToast(`${res.batch.batch_code}: ${res.batch.quality_status} (Anomaly ${res.batch.anomaly_score})`);
+        setTimeout(() => window.location.reload(), 650);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+</script>
+{% endblock %}

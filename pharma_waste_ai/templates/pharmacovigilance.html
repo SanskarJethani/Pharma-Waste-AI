@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Pharmacovigilance — {{ app_name }}{% endblock %}
+{% block page_heading %}Pharmacovigilance Safety NLP Module{% endblock %}
+{% block page_subheading %}Transparent rule &amp; lexicon extraction of drug name, adverse reaction, and onset timing{% endblock %}
+
+{% block content %}
+<div class="transparency-box">
+    <strong>Method Transparency (Honest Labeling):</strong> {{ meta.algorithm }}.
+    All safety narratives (<span class="mono">PV-SYN-*</span>) are synthetic demonstration reports flagged for mandatory human pharmacovigilance review.
+</div>
+
+<div class="grid-2">
+    <!-- Analyze Adverse Event Text -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Analyze Synthetic Adverse Event Report</h3>
+                <p class="card-subtitle">Paste or compose a synthetic report to extract structured safety entities</p>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="fillPvSample('high')">High Sample</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="fillPvSample('mod')">Moderate Sample</button>
+            </div>
+        </div>
+        <form onsubmit="submitSafetyReport(event)">
+            <div class="form-group" style="margin-bottom:12px;">
+                <label for="pv-reporter">Reporter Source</label>
+                <select id="pv-reporter" class="form-control">
+                    <option>Simulated Clinician Report</option>
+                    <option>Simulated Patient Portal</option>
+                    <option>Simulated Pharmacy Log</option>
+                    <option>Simulated Hospital Audit</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-bottom:14px;">
+                <label for="pv-text">Synthetic Narrative Text</label>
+                <textarea id="pv-text" class="form-control" required placeholder="Example: Synthetic patient experienced hives and shortness of breath within 20 minutes after taking Amoxicillin 500 mg."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Extract Entities &amp; Flag for Review</button>
+        </form>
+    </div>
+
+    <!-- Latest Extraction Card + Chart -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Severity Distribution Across Flagged Reports</h3>
+                <p class="card-subtitle">Tiered lexicon severity breakdown (High / Moderate / Low)</p>
+            </div>
+        </div>
+        <div class="chart-box"><canvas id="chartPvModule"></canvas></div>
+    </div>
+</div>
+
+<!-- Safety Reports Table -->
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title">Flagged Synthetic Safety Reports ({{ reports|length }})</h3>
+            <p class="card-subtitle">Extracted drug, reaction, timing, and explainable rule triggers with human review</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Report ID &amp; Source</th>
+                    <th>Synthetic Narrative</th>
+                    <th>Extracted Drug</th>
+                    <th>Extracted Reaction</th>
+                    <th>Extracted Timing</th>
+                    <th>Severity &amp; Flag</th>
+                    <th>Human Review</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in reports %}
+                <tr>
+                    <td>
+                        <div class="mono" style="font-weight:700; color:var(--purple-900);">{{ r.report_code }}</div>
+                        <div style="font-size:11.5px; color:var(--text-muted);">{{ r.reporter_type }}</div>
+                    </td>
+                    <td style="max-width:280px; font-size:12.5px;">{{ r.report_text }}</td>
+                    <td><strong>{{ r.extracted_drug }}</strong></td>
+                    <td>{{ r.extracted_reaction }}</td>
+                    <td class="mono" style="font-size:11.5px;">{{ r.extracted_timing }}</td>
+                    <td>
+                        {% set sev_cls = 'alert' if r.severity_level == 'High' else ('moderate' if r.severity_level == 'Moderate' else 'normal') %}
+                        <span class="badge badge-{{ sev_cls }}">{{ r.severity_level }}</span>
+                        {% if r.flagged_for_review %}
+                        <div style="margin-top:4px;"><span class="badge badge-gold">Flagged for Review</span></div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div id="review-status-safety_report-{{ r.id }}">
+                            <span class="badge badge-{{ r.review_status|lower }}">{{ r.review_status }}</span>
+                            {% if r.reviewed_by %}
+                            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">by {{ r.reviewed_by }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="review-actions">
+                            <button type="button" class="btn btn-sm btn-confirm" onclick="openReviewModal('safety_report', {{ r.id }}, 'Confirmed', '{{ r.report_code }}')">Confirm</button>
+                            <button type="button" class="btn btn-sm btn-reject" onclick="openReviewModal('safety_report', {{ r.id }}, 'Rejected', '{{ r.report_code }}')">Reject</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const pvReports = {{ reports | tojson }};
+const pvCounts = {
+    High: pvReports.filter(r => r.severity_level === "High").length,
+    Moderate: pvReports.filter(r => r.severity_level === "Moderate").length,
+    Low: pvReports.filter(r => r.severity_level === "Low").length,
+};
+if (typeof Chart !== "undefined") {
+    new Chart(document.getElementById("chartPvModule"), {
+        type: "doughnut",
+        data: {
+            labels: ["High Severity", "Moderate Severity", "Low Severity"],
+            datasets: [{
+                data: [pvCounts.High, pvCounts.Moderate, pvCounts.Low],
+                backgroundColor: ["#b91c1c", "#d4af37", "#6d28d9"],
+                borderWidth: 2,
+                borderColor: "#ffffff"
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+    });
+}
+
+function fillPvSample(level) {
+    if (level === "high") {
+        document.getElementById("pv-text").value =
+            "Synthetic case developed angioedema and shortness of breath within 15 minutes after taking Lisinopril 10 mg.";
+    } else {
+        document.getElementById("pv-text").value =
+            "Synthetic patient reported skin rash and dizziness about 3 hours after Ibuprofen 400 mg dose.";
+    }
+}
+
+async function submitSafetyReport(e) {
+    e.preventDefault();
+    const payload = {
+        reporter_type: document.getElementById("pv-reporter").value,
+        report_text: document.getElementById("pv-text").value,
+    };
+    try {
+        const res = await apiJson("/api/pharmacovigilance/analyze", {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+        const r = res.report;
+        showToast(`${r.report_code}: Drug=${r.extracted_drug}, Severity=${r.severity_level}`);
+        setTimeout(() => window.location.reload(), 650);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+</script>
+{% endblock %}

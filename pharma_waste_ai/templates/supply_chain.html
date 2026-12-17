@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Supply Chain — {{ app_name }}{% endblock %}
+{% block page_heading %}Medicine Supply Chain &amp; Demand Forecasting{% endblock %}
+{% block page_subheading %}Scikit-learn Ridge trend &amp; seasonality forecasting, regional stock monitoring, and reorder planning{% endblock %}
+
+{% block content %}
+<div class="transparency-box">
+    <strong>Model Transparency:</strong> {{ meta.algorithm }} trained on {{ meta.training_data }}.
+    Suggested Reorder Formula: <span class="mono">max(0, Forecasted Demand + Safety Stock − Current Stock)</span>.
+</div>
+
+<!-- Low Stock Alert Strip -->
+{% set low_items = inventory | selectattr('stock_status', 'ne', 'Healthy') | list %}
+{% if low_items %}
+<div class="card" style="border-left:4px solid var(--danger-text); background:#fff9fa;">
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div>
+            <strong style="color:var(--danger-text);">Low-Stock &amp; Critical Alerts ({{ low_items|length }} SKUs):</strong>
+            <span style="font-size:13px; color:var(--text-secondary);">
+                {% for item in low_items %}
+                    <span class="mono">{{ item.sku_code }}</span> ({{ item.region }}: {{ item.stock_status }}, reorder {{ item.suggested_reorder_qty }}){% if not loop.last %}; {% endif %}
+                {% endfor %}
+            </span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+    <!-- Interactive Forecast & Reorder Simulator -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Run Demand Forecast &amp; Reorder Simulation</h3>
+                <p class="card-subtitle">Adjust stock level, safety buffer, or forecast horizon for any SKU</p>
+            </div>
+        </div>
+        <form onsubmit="submitSupplyForecast(event)">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="sc-sku">Medicine SKU</label>
+                    <select id="sc-sku" class="form-control" onchange="syncSkuDefaults()">
+                        {% for item in inventory %}
+                        <option value="{{ item.sku_code }}" data-stock="{{ item.current_stock }}" data-safety="{{ item.safety_stock }}">
+                            {{ item.sku_code }} — {{ item.medicine_name }} ({{ item.region }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="sc-horizon">Forecast Horizon</label>
+                    <select id="sc-horizon" class="form-control">
+                        <option value="1">1 Month (30 Days)</option>
+                        <option value="2">2 Months (60 Days)</option>
+                        <option value="3">3 Months (90 Days)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="sc-stock">Current Regional Stock</label>
+                    <input type="number" id="sc-stock" class="form-control" required min="0">
+                </div>
+                <div class="form-group">
+                    <label for="sc-safety">Safety Stock Target</label>
+                    <input type="number" id="sc-safety" class="form-control" required min="0">
+                </div>
+            </div>
+            <div style="margin-top:16px;">
+                <button type="submit" class="btn btn-primary">Recalculate Forecast &amp; Reorder Qty</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 12-Month Sales History Chart -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">12-Month Historical Sales Trend</h3>
+                <p class="card-subtitle" id="history-chart-subtitle">Select an SKU on the left to inspect its monthly sales series</p>
+            </div>
+        </div>
+        <div class="chart-box"><canvas id="chartSkuHistory"></canvas></div>
+    </div>
+</div>
+
+<!-- Regional Inventory Table -->
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title">Regional Inventory &amp; Reorder Recommendations</h3>
+            <p class="card-subtitle">Compare current stock vs forecasted demand and approve/reject reorder plans</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <label for="region-filter" style="font-size:12.5px; font-weight:600;">Filter Region:</label>
+            <select id="region-filter" class="form-control" style="width:auto; padding:6px 10px;" onchange="filterRegionTable()">
+                <option value="All">All Regions</option>
+                <option value="North">North</option>
+                <option value="South">South</option>
+                <option value="East">East</option>
+                <option value="West">West</option>
+            </select>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>SKU &amp; Medicine</th>
+                    <th>Region</th>
+                    <th>Current / Safety</th>
+                    <th>Forecasted Demand</th>
+                    <th>Suggested Reorder</th>
+                    <th>Stock Status</th>
+                    <th>Forecast Explanation</th>
+                    <th>Human Review</th>
+                </tr>
+            </thead>
+            <tbody id="inventory-tbody">
+                {% for item in inventory %}
+                <tr data-region="{{ item.region }}">
+                    <td>
+                        <div class="mono" style="font-weight:700; color:var(--purple-900);">{{ item.sku_code }}</div>
+                        <strong>{{ item.medicine_name }}</strong>
+                        <div style="font-size:11.5px; color:var(--text-muted);">{{ item.category }} • Lead {{ item.lead_time_days }}d</div>
+                    </td>
+                    <td><span class="badge badge-purple">{{ item.region }}</span></td>
+                    <td class="mono"><strong>{{ item.current_stock }}</strong> / {{ item.safety_stock }}</td>
+                    <td class="mono"><strong>{{ item.forecasted_demand_30d }}</strong> units</td>
+                    <td class="mono" style="color:var(--purple-900);"><strong>+{{ item.suggested_reorder_qty }}</strong> units</td>
+                    <td>
+                        {% set st_cls = 'healthy' if item.stock_status == 'Healthy' else ('low-stock' if item.stock_status == 'Low Stock' else 'critical') %}
+                        <span class="badge badge-{{ st_cls }}">{{ item.stock_status }}</span>
+                    </td>
+                    <td style="max-width:310px; font-size:12px; color:var(--text-secondary);">{{ item.forecast_explanation }}</td>
+                    <td>
+                        <div id="review-status-inventory-{{ item.id }}">
+                            <span class="badge badge-{{ item.review_status|lower }}">{{ item.review_status }}</span>
+                            {% if item.reviewed_by %}
+                            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">by {{ item.reviewed_by }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="review-actions">
+                            <button type="button" class="btn btn-sm btn-confirm" onclick="openReviewModal('inventory', {{ item.id }}, 'Confirmed', '{{ item.sku_code }}')">Confirm</button>
+                            <button type="button" class="btn btn-sm btn-reject" onclick="openReviewModal('inventory', {{ item.id }}, 'Rejected', '{{ item.sku_code }}')">Reject</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const salesBySku = {{ sales_by_sku | tojson }};
+let historyChart = null;
+
+function syncSkuDefaults() {
+    const sel = document.getElementById("sc-sku");
+    const opt = sel.options[sel.selectedIndex];
+    document.getElementById("sc-stock").value = opt.dataset.stock;
+    document.getElementById("sc-safety").value = opt.dataset.safety;
+    renderSkuHistoryChart(sel.value);
+}
+
+function renderSkuHistoryChart(sku) {
+    const series = salesBySku[sku] || [];
+    document.getElementById("history-chart-subtitle").textContent = `Monthly synthetic units sold for ${sku}`;
+    if (typeof Chart === "undefined") return;
+    if (historyChart) historyChart.destroy();
+    historyChart = new Chart(document.getElementById("chartSkuHistory"), {
+        type: "line",
+        data: {
+            labels: series.map(r => r.month_label),
+            datasets: [{
+                label: `${sku} Historical Units Sold`,
+                data: series.map(r => r.units_sold),
+                borderColor: "#6d28d9",
+                backgroundColor: "rgba(109, 40, 217, 0.14)",
+                fill: true,
+                tension: 0.35
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+}
+
+function filterRegionTable() {
+    const region = document.getElementById("region-filter").value;
+    document.querySelectorAll("#inventory-tbody tr").forEach(tr => {
+        tr.style.display = (region === "All" || tr.dataset.region === region) ? "" : "none";
+    });
+}
+
+async function submitSupplyForecast(e) {
+    e.preventDefault();
+    const payload = {
+        sku_code: document.getElementById("sc-sku").value,
+        horizon_months: document.getElementById("sc-horizon").value,
+        current_stock: document.getElementById("sc-stock").value,
+        safety_stock: document.getElementById("sc-safety").value,
+    };
+    try {
+        const res = await apiJson("/api/supply-chain/forecast", {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+        showToast(`${res.item.sku_code}: Forecast=${res.item.forecasted_demand_30d}, Reorder=${res.item.suggested_reorder_qty}`);
+        setTimeout(() => window.location.reload(), 650);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+syncSkuDefaults();
+</script>
+{% endblock %}

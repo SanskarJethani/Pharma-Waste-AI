@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign In — PHARMA WASTE AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="login-page">
+    <div class="login-brand-pane">
+        <div>
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:28px;">
+                <div class="brand-mark">PW</div>
+                <div>
+                    <div style="font-size:18px; font-weight:800; letter-spacing:0.5px;">PHARMA WASTE AI</div>
+                    <div style="font-size:12px; color:rgba(255,255,255,0.75);">BCA Major Project • Pharmaceutical AI Suite</div>
+                </div>
+            </div>
+            <h1 style="font-size:32px; line-height:1.2; margin:0 0 16px;">Intelligent Analytics Across the Pharmaceutical Lifecycle</h1>
+            <p style="font-size:15px; color:rgba(255,255,255,0.85); max-width:480px; margin-bottom:28px;">
+                Demonstrating explainable machine learning, anomaly detection, rule-based eligibility matching, pharmacovigilance NLP, and regional supply forecasting with human-in-the-loop governance.
+            </p>
+            <div style="display:grid; gap:10px; max-width:440px;">
+                <div style="background:rgba(255,255,255,0.08); padding:11px 14px; border-radius:10px; border-left:3px solid var(--gold-400); font-size:13px;">
+                    <strong>5 Integrated Modules:</strong> Drug Discovery, Clinical Trials, Manufacturing Quality, Pharmacovigilance &amp; Supply Chain
+                </div>
+                <div style="background:rgba(255,255,255,0.08); padding:11px 14px; border-radius:10px; border-left:3px solid var(--gold-400); font-size:13px;">
+                    <strong>Human-in-the-Loop Governance:</strong> Every AI prediction includes Confirm &amp; Reject audit trails
+                </div>
+            </div>
+        </div>
+        <div style="font-size:12px; color:rgba(255,255,255,0.72); border-top:1px solid rgba(255,255,255,0.14); padding-top:16px;">
+            {{ demo_disclaimer }}
+        </div>
+    </div>
+
+    <div class="login-form-pane">
+        <div class="login-card">
+            <span class="gold-pill" style="margin-bottom:12px;">Role-Based Access Portal</span>
+            <h2 style="margin:0 0 6px; color:var(--purple-900);">Sign in to Dashboard</h2>
+            <p style="margin:0 0 20px; font-size:13px; color:var(--text-secondary);">Enter your assigned credentials or use a demo profile below.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, msg in messages %}
+                        <div class="alert-box alert-info">{{ msg }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            {% if error %}
+                <div class="alert-box alert-error">{{ error }}</div>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('auth.login') }}">
+                <div class="form-group" style="margin-bottom:14px;">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" class="form-control" required placeholder="e.g. admin or analyst">
+                </div>
+                <div class="form-group" style="margin-bottom:18px;">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" class="form-control" required placeholder="Enter password">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%; padding:11px;">Sign In</button>
+            </form>
+
+            <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border-soft);">
+                <div style="font-size:12px; font-weight:700; color:var(--purple-900); margin-bottom:8px;">Demo Accounts (One-Click Fill):</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-sm btn-outline" onclick="fillDemo('admin', 'Admin@123')">Admin (admin / Admin@123)</button>
+                    <button type="button" class="btn btn-sm btn-outline" onclick="fillDemo('analyst', 'User@123')">User (analyst / User@123)</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+function fillDemo(u, p) {
+    document.getElementById("username").value = u;
+    document.getElementById("password").value = p;
+}
+</script>
+</body>
+</html>

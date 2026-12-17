@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+{% block title %}Clinical Trials — {{ app_name }}{% endblock %}
+{% block page_heading %}Clinical Trial Eligibility Module{% endblock %}
+{% block page_subheading %}Transparent deterministic rule-based criteria matching over synthetic patient profiles{% endblock %}
+
+{% block content %}
+<div class="transparency-box">
+    <strong>Method Transparency (Honest Labeling):</strong> {{ meta.algorithm }}.
+    All patient records (<span class="mono">SYN-PAT-*</span>) are 100% synthetic. No real patient health data is used, and results do not constitute medical diagnosis or clinical enrollment clearance.
+</div>
+
+<div class="grid-2">
+    <!-- Evaluate New Synthetic Patient -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Evaluate Synthetic Patient Against Trial Criteria</h3>
+                <p class="card-subtitle">Enter synthetic demographics &amp; laboratory values to test eligibility</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" onclick="fillEligiblePatient()">Fill Sample Patient</button>
+        </div>
+        <form onsubmit="submitPatientMatch(event)">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="pt-trial">Target Trial Protocol</label>
+                    <select id="pt-trial" class="form-control">
+                        {% for cr in criteria %}
+                        <option value="{{ cr.trial_code }}">{{ cr.trial_code }} — {{ cr.target_condition }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="pt-condition">Synthetic Condition</label>
+                    <input type="text" id="pt-condition" class="form-control" required value="Type 2 Diabetes">
+                </div>
+                <div class="form-group">
+                    <label for="pt-age">Age (Years)</label>
+                    <input type="number" id="pt-age" class="form-control" required value="52">
+                </div>
+                <div class="form-group">
+                    <label for="pt-gender">Gender</label>
+                    <select id="pt-gender" class="form-control">
+                        <option>Female</option>
+                        <option>Male</option>
+                        <option>Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="pt-egfr">eGFR (mL/min)</label>
+                    <input type="number" step="0.1" id="pt-egfr" class="form-control" required value="74.0">
+                </div>
+                <div class="form-group">
+                    <label for="pt-hba1c">HbA1c (%)</label>
+                    <input type="number" step="0.1" id="pt-hba1c" class="form-control" required value="7.8">
+                </div>
+                <div class="form-group">
+                    <label for="pt-alt">ALT (U/L)</label>
+                    <input type="number" step="0.1" id="pt-alt" class="form-control" required value="32.0">
+                </div>
+                <div class="form-group">
+                    <label for="pt-platelets">Platelets (x10⁹/L)</label>
+                    <input type="number" step="1" id="pt-platelets" class="form-control" required value="215">
+                </div>
+                <div class="form-group">
+                    <label for="pt-bmi">BMI (kg/m²)</label>
+                    <input type="number" step="0.1" id="pt-bmi" class="form-control" required value="28.5">
+                </div>
+            </div>
+            <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">Run Eligibility Match</button>
+                <button type="button" class="btn btn-gold" onclick="rematchAllPatients()">Re-Match All Existing Patients to Selected Protocol</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Trial Criteria & Create Custom Protocol -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Active Trial Protocols &amp; Custom Criteria Builder</h3>
+                <p class="card-subtitle">Define protocol thresholds for deterministic eligibility evaluation</p>
+            </div>
+        </div>
+        <div class="table-wrap" style="margin-bottom:16px;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Condition</th>
+                        <th>Age</th>
+                        <th>Lab Thresholds</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cr in criteria %}
+                    <tr>
+                        <td class="mono"><strong>{{ cr.trial_code }}</strong></td>
+                        <td>{{ cr.target_condition }}</td>
+                        <td>{{ cr.min_age }}–{{ cr.max_age }}</td>
+                        <td class="mono" style="font-size:11.5px;">
+                            eGFR ≥ {{ cr.min_egfr }} | HbA1c ≤ {{ cr.max_hba1c }}% | ALT ≤ {{ cr.max_alt }} | Plt ≥ {{ cr.min_platelets }} | BMI ≤ {{ cr.max_bmi }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <details>
+            <summary style="cursor:pointer; font-weight:700; color:var(--purple-800); font-size:13px; margin-bottom:10px;">
+                + Add Custom Trial Protocol Criteria
+            </summary>
+            <form onsubmit="createCriteria(event)" style="margin-top:10px;">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Protocol Title</label>
+                        <input type="text" id="cr-title" class="form-control" required placeholder="RenalGuard Phase II">
+                    </div>
+                    <div class="form-group">
+                        <label>Target Condition</label>
+                        <input type="text" id="cr-cond" class="form-control" required placeholder="Type 2 Diabetes">
+                    </div>
+                    <div class="form-group">
+                        <label>Min Age</label>
+                        <input type="number" id="cr-min-age" class="form-control" required value="25">
+                    </div>
+                    <div class="form-group">
+                        <label>Max Age</label>
+                        <input type="number" id="cr-max-age" class="form-control" required value="70">
+                    </div>
+                    <div class="form-group">
+                        <label>Min eGFR</label>
+                        <input type="number" step="0.1" id="cr-egfr" class="form-control" required value="60">
+                    </div>
+                    <div class="form-group">
+                        <label>Max HbA1c</label>
+                        <input type="number" step="0.1" id="cr-hba1c" class="form-control" required value="9.0">
+                    </div>
+                    <div class="form-group">
+                        <label>Max ALT</label>
+                        <input type="number" step="0.1" id="cr-alt" class="form-control" required value="50">
+                    </div>
+                    <div class="form-group">
+                        <label>Min Platelets</label>
+                        <input type="number" step="1" id="cr-plt" class="form-control" required value="150">
+                    </div>
+                    <div class="form-group">
+                        <label>Max BMI</label>
+                        <input type="number" step="0.1" id="cr-bmi" class="form-control" required value="35">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" style="margin-top:12px;">Save Protocol Criteria</button>
+            </form>
+        </details>
+    </div>
+</div>
+
+<!-- Synthetic Patients Matching Table -->
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title">Synthetic Patient Matching Results ({{ patients|length }})</h3>
+            <p class="card-subtitle">Detailed per-criterion pass/fail explanations with human review controls</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Synthetic ID</th>
+                    <th>Profile &amp; Labs</th>
+                    <th>Protocol &amp; Status</th>
+                    <th>Match Score</th>
+                    <th>Criterion Reasons</th>
+                    <th>Human Review</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in patients %}
+                <tr>
+                    <td>
+                        <div class="mono" style="font-weight:700; color:var(--purple-900);">{{ p.patient_code }}</div>
+                        <div style="font-size:12px;">{{ p.age }} yrs • {{ p.gender }}</div>
+                        <span class="badge badge-purple" style="margin-top:4px;">{{ p.condition }}</span>
+                    </td>
+                    <td class="mono" style="font-size:11.5px; white-space:nowrap;">
+                        eGFR: {{ p.egfr }} | HbA1c: {{ p.hba1c }}%<br>
+                        ALT: {{ p.alt }} | Plt: {{ p.platelets }}<br>
+                        BMI: {{ p.bmi }}
+                    </td>
+                    <td>
+                        <div class="mono" style="font-size:11.5px; margin-bottom:4px;">{{ p.matched_trial_code }}</div>
+                        {% set status_cls = 'eligible' if p.match_status == 'Eligible' else ('partial' if p.match_status == 'Partial Match' else 'ineligible') %}
+                        <span class="badge badge-{{ status_cls }}">{{ p.match_status }}</span>
+                    </td>
+                    <td class="mono"><strong>{{ "%.1f"|format(p.match_score) }}%</strong></td>
+                    <td style="max-width:380px; font-size:12px;">
+                        <div style="color:var(--text-secondary); margin-bottom:5px;">{{ p.parsed_reasons.summary }}</div>
+                        {% if p.parsed_reasons.checks %}
+                        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                            {% for chk in p.parsed_reasons.checks %}
+                            <span class="badge {% if chk.passed %}badge-confirmed{% else %}badge-rejected{% endif %}" style="font-size:10.5px;">
+                                {{ '✓' if chk.passed else '✗' }} {{ chk.criterion }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div id="review-status-sample_patient-{{ p.id }}">
+                            <span class="badge badge-{{ p.review_status|lower }}">{{ p.review_status }}</span>
+                            {% if p.reviewed_by %}
+                            <div style="font-size:11px; color:var(--text-muted); margin-top:3px;">by {{ p.reviewed_by }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="review-actions">
+                            <button type="button" class="btn btn-sm btn-confirm" onclick="openReviewModal('sample_patient', {{ p.id }}, 'Confirmed', '{{ p.patient_code }}')">Confirm</button>
+                            <button type="button" class="btn btn-sm btn-reject" onclick="openReviewModal('sample_patient', {{ p.id }}, 'Rejected', '{{ p.patient_code }}')">Reject</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function fillEligiblePatient() {
+    document.getElementById("pt-condition").value = "Type 2 Diabetes";
+    document.getElementById("pt-age").value = "51";
+    document.getElementById("pt-egfr").value = "79.5";
+    document.getElementById("pt-hba1c").value = "7.4";
+    document.getElementById("pt-alt").value = "28.0";
+    document.getElementById("pt-platelets").value = "230";
+    document.getElementById("pt-bmi").value = "27.8";
+}
+
+async function submitPatientMatch(e) {
+    e.preventDefault();
+    const payload = {
+        trial_code: document.getElementById("pt-trial").value,
+        condition: document.getElementById("pt-condition").value,
+        age: document.getElementById("pt-age").value,
+        gender: document.getElementById("pt-gender").value,
+        egfr: document.getElementById("pt-egfr").value,
+        hba1c: document.getElementById("pt-hba1c").value,
+        alt: document.getElementById("pt-alt").value,
+        platelets: document.getElementById("pt-platelets").value,
+        bmi: document.getElementById("pt-bmi").value,
+    };
+    try {
+        const res = await apiJson("/api/clinical-trials/match", {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+        showToast(`${res.patient.patient_code}: ${res.patient.match_status} (${res.patient.match_score}%)`);
+        setTimeout(() => window.location.reload(), 650);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function rematchAllPatients() {
+    const trialCode = document.getElementById("pt-trial").value;
+    try {
+        const res = await apiJson("/api/clinical-trials/rematch", {
+            method: "POST",
+            body: JSON.stringify({ trial_code: trialCode }),
+        });
+        showToast(`Re-matched ${res.updated_count} synthetic patients against ${res.trial_code}.`);
+        setTimeout(() => window.location.reload(), 650);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function createCriteria(e) {
+    e.preventDefault();
+    const payload = {
+        title: document.getElementById("cr-title").value,
+        target_condition: document.getElementById("cr-cond").value,
+        min_age: document.getElementById("cr-min-age").value,
+        max_age: document.getElementById("cr-max-age").value,
+        min_egfr: document.getElementById("cr-egfr").value,
+        max_hba1c: document.getElementById("cr-hba1c").value,
+        max_alt: document.getElementById("cr-alt").value,
+        min_platelets: document.getElementById("cr-plt").value,
+        max_bmi: document.getElementById("cr-bmi").value,
+    };
+    try {
+        const res = await apiJson("/api/clinical-trials/criteria", {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+        showToast(`Created protocol ${res.criteria.trial_code}`);
+        setTimeout(() => window.location.reload(), 650);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+</script>
+{% endblock %}

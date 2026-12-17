@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ app_name }}{% endblock %}
+{% block page_heading %}Executive Pharmaceutical AI Dashboard{% endblock %}
+{% block page_subheading %}Unified overview of synthetic datasets, AI predictions, and human-in-the-loop reviews{% endblock %}
+
+{% block content %}
+<div class="hero-banner">
+    <div>
+        <span class="gold-pill" style="margin-bottom:8px;">BCA Major Project • Synthetic Healthcare SaaS Demo</span>
+        <h2>PHARMA WASTE AI Lifecycle Command Center</h2>
+        <p>
+            Monitor AI-assisted compound screening, rule-based trial eligibility, manufacturing anomaly telemetry,
+            transparent pharmacovigilance extraction, and regional medicine demand forecasting in one auditable workspace.
+        </p>
+    </div>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="{{ url_for('modules.drug_discovery_page') }}" class="btn btn-gold">Launch Drug Screening</a>
+        {% if active_user and active_user.role == 'admin' %}
+        <a href="{{ url_for('admin.admin_panel') }}" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);">Admin Control</a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Summary KPI Strip -->
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-label">Compounds Screened</div>
+        <div class="kpi-value">{{ summary.kpis.compounds_total }}</div>
+        <div class="kpi-foot">{{ summary.kpis.compounds_high }} High-activity leads</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Synthetic Patients</div>
+        <div class="kpi-value">{{ summary.kpis.patients_total }}</div>
+        <div class="kpi-foot">{{ summary.kpis.patients_eligible }} Eligible matches</div>
+    </div>
+    <div class="kpi-card gold-accent">
+        <div class="kpi-label">Batch Sensor Scans</div>
+        <div class="kpi-value">{{ summary.kpis.batches_total }}</div>
+        <div class="kpi-foot">{{ summary.kpis.batches_alert }} Quality alerts</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Safety Narratives</div>
+        <div class="kpi-value">{{ summary.kpis.reports_total }}</div>
+        <div class="kpi-foot">{{ summary.kpis.reports_high }} High-severity flags</div>
+    </div>
+    <div class="kpi-card gold-accent">
+        <div class="kpi-label">Inventory SKUs</div>
+        <div class="kpi-value">{{ summary.kpis.inventory_total }}</div>
+        <div class="kpi-foot">{{ summary.kpis.inventory_alerts }} Low/Critical stock</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-label">Human Review Queue</div>
+        <div class="kpi-value">{{ summary.kpis.pending_reviews }}</div>
+        <div class="kpi-foot">{{ summary.kpis.confirmed_reviews }} Confirmed • {{ summary.kpis.rejected_reviews }} Rejected</div>
+    </div>
+</div>
+
+<!-- 5 Module Cards -->
+<div class="module-grid">
+    <div class="module-card">
+        <div>
+            <span class="module-tag">ML • RandomForest</span>
+            <h3 style="margin:0 0 6px; color:var(--purple-900); font-size:16px;">1. Drug Discovery</h3>
+            <p style="margin:0 0 14px; font-size:13px; color:var(--text-secondary);">
+                Predicts High, Medium, or Low compound activity from synthetic descriptors (MW, LogP, solubility, TPSA) and ranks leads.
+            </p>
+        </div>
+        <a href="{{ url_for('modules.drug_discovery_page') }}" class="btn btn-primary btn-sm">Open Drug Discovery →</a>
+    </div>
+
+    <div class="module-card">
+        <div>
+            <span class="module-tag rule-tag">Rule-Based Criteria</span>
+            <h3 style="margin:0 0 6px; color:var(--purple-900); font-size:16px;">2. Clinical Trials</h3>
+            <p style="margin:0 0 14px; font-size:13px; color:var(--text-secondary);">
+                Transparent deterministic protocol matching of synthetic patient age, condition, and lab criteria with explicit pass/fail reasons.
+            </p>
+        </div>
+        <a href="{{ url_for('modules.clinical_trials_page') }}" class="btn btn-primary btn-sm">Open Clinical Trials →</a>
+    </div>
+
+    <div class="module-card">
+        <div>
+            <span class="module-tag">ML • IsolationForest</span>
+            <h3 style="margin:0 0 6px; color:var(--purple-900); font-size:16px;">3. Manufacturing Quality</h3>
+            <p style="margin:0 0 14px; font-size:13px; color:var(--text-secondary);">
+                Monitors simulated temperature, pressure, humidity, and pH telemetry to flag Normal vs Alert batches.
+            </p>
+        </div>
+        <a href="{{ url_for('modules.manufacturing_page') }}" class="btn btn-primary btn-sm">Open Manufacturing →</a>
+    </div>
+
+    <div class="module-card">
+        <div>
+            <span class="module-tag rule-tag">Transparent NLP Rules</span>
+            <h3 style="margin:0 0 6px; color:var(--purple-900); font-size:16px;">4. Pharmacovigilance</h3>
+            <p style="margin:0 0 14px; font-size:13px; color:var(--text-secondary);">
+                Extracts synthetic drug names, adverse reactions, and onset timing from narrative reports for human triage.
+            </p>
+        </div>
+        <a href="{{ url_for('modules.pharmacovigilance_page') }}" class="btn btn-primary btn-sm">Open Pharmacovigilance →</a>
+    </div>
+
+    <div class="module-card">
+        <div>
+            <span class="module-tag">ML • Ridge Forecast</span>
+            <h3 style="margin:0 0 6px; color:var(--purple-900); font-size:16px;">5. Supply Chain</h3>
+            <p style="margin:0 0 14px; font-size:13px; color:var(--text-secondary);">
+                Forecasts 30-day medicine demand from historical sales and suggests reorder quantities with low-stock alerts.
+            </p>
+        </div>
+        <a href="{{ url_for('modules.supply_chain_page') }}" class="btn btn-primary btn-sm">Open Supply Chain →</a>
+    </div>
+</div>
+
+<!-- Dashboard Charts -->
+<div class="grid-3">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Drug Discovery Activity</h3>
+                <p class="card-subtitle">Predicted potency distribution</p>
+            </div>
+        </div>
+        <div class="chart-box"><canvas id="chartDrugActivity"></canvas></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Human Review Governance</h3>
+                <p class="card-subtitle">Confirmed vs Pending vs Rejected</p>
+            </div>
+        </div>
+        <div class="chart-box"><canvas id="chartReviewStatus"></canvas></div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Pharmacovigilance Severity</h3>
+                <p class="card-subtitle">Flagged synthetic report tiers</p>
+            </div>
+        </div>
+        <div class="chart-box"><canvas id="chartPvSeverity"></canvas></div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title">Regional Inventory vs 30-Day Forecasted Demand</h3>
+            <p class="card-subtitle">Ridge regression demand projection compared against current stock levels</p>
+        </div>
+        <a href="{{ url_for('modules.supply_chain_page') }}" class="btn btn-outline btn-sm">Inspect Supply Chain</a>
+    </div>
+    <div class="chart-box" style="height:290px;"><canvas id="chartSupplyCompare"></canvas></div>
+</div>
+
+<!-- Recent Activity Audit Log -->
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title">Recent System &amp; Human Review Activity</h3>
+            <p class="card-subtitle">Latest 8 auditable events logged in SQLite</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>User</th>
+                    <th>Module</th>
+                    <th>Action</th>
+                    <th>Entity</th>
+                    <th>Decision</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in summary.recent_logs %}
+                <tr>
+                    <td class="mono">{{ log.created_at }}</td>
+                    <td><strong>{{ log.username }}</strong> <span style="color:var(--text-muted);">({{ log.user_role }})</span></td>
+                    <td><span class="badge badge-purple">{{ log.module }}</span></td>
+                    <td class="mono">{{ log.action }}</td>
+                    <td class="mono">{{ log.entity_id }}</td>
+                    <td>
+                        {% if log.decision == 'Confirmed' %}
+                            <span class="badge badge-confirmed">Confirmed</span>
+                        {% elif log.decision == 'Rejected' %}
+                            <span class="badge badge-rejected">Rejected</span>
+                        {% else %}
+                            <span style="color:var(--text-muted);">—</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ log.details }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const chartData = {{ summary.charts | tojson }};
+if (typeof Chart !== "undefined") {
+    new Chart(document.getElementById("chartDrugActivity"), {
+        type: "doughnut",
+        data: {
+            labels: ["High", "Medium", "Low"],
+            datasets: [{
+                data: chartData.drug_activity,
+                backgroundColor: ["#047857", "#d4af37", "#b91c1c"],
+                borderWidth: 2,
+                borderColor: "#ffffff"
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+    });
+
+    new Chart(document.getElementById("chartReviewStatus"), {
+        type: "pie",
+        data: {
+            labels: ["Confirmed", "Pending", "Rejected"],
+            datasets: [{
+                data: chartData.review_status,
+                backgroundColor: ["#5b21b6", "#d4af37", "#dc2626"],
+                borderWidth: 2,
+                borderColor: "#ffffff"
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+    });
+
+    new Chart(document.getElementById("chartPvSeverity"), {
+        type: "bar",
+        data: {
+            labels: ["High", "Moderate", "Low"],
+            datasets: [{
+                label: "Reports",
+                data: chartData.pv_severity,
+                backgroundColor: ["#b91c1c", "#c59b27", "#6d28d9"],
+                borderRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+    });
+
+    new Chart(document.getElementById("chartSupplyCompare"), {
+        type: "bar",
+        data: {
+            labels: chartData.supply_labels,
+            datasets: [
+                {
+                    label: "Current Stock",
+                    data: chartData.supply_stock,
+                    backgroundColor: "#6d28d9",
+                    borderRadius: 6
+                },
+                {
+                    label: "30-Day Forecasted Demand",
+                    data: chartData.supply_forecast,
+                    backgroundColor: "#d4af37",
+                    borderRadius: 6
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "top" } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+}
+</script>
+{% endblock %}

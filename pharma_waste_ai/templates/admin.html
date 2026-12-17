@@ -1,0 +1,361 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — {{ app_name }}{% endblock %}
+{% block page_heading %}Administrator Control Center{% endblock %}
+{% block page_subheading %}Manage users, inspect synthetic datasets, monitor AI modules, and audit activity logs{% endblock %}
+
+{% block content %}
+<div class="tab-bar">
+    <button type="button" class="tab-btn active" onclick="switchAdminTab('monitor', this)">Module Monitor</button>
+    <button type="button" class="tab-btn" onclick="switchAdminTab('users', this)">User Management</button>
+    <button type="button" class="tab-btn" onclick="switchAdminTab('datasets', this)">Dataset Inspector</button>
+    <button type="button" class="tab-btn" onclick="switchAdminTab('logs', this)">Activity Audit Log</button>
+</div>
+
+<!-- Tab 1: Module Monitor -->
+<div id="tab-monitor" class="tab-panel active">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">AI &amp; Analytics Module Telemetry</h3>
+                <p class="card-subtitle">Operational status, algorithm transparency, and human-in-the-loop review rates</p>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" onclick="resetDemoData()">Reset Synthetic Demo Datasets</button>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Module</th>
+                        <th>Algorithm / Method</th>
+                        <th>Table</th>
+                        <th>Total</th>
+                        <th>Confirmed</th>
+                        <th>Pending</th>
+                        <th>Rejected</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in monitor %}
+                    <tr>
+                        <td><strong>{{ m.name }}</strong></td>
+                        <td style="font-size:12.5px; color:var(--text-secondary);">{{ m.algorithm }}</td>
+                        <td class="mono">{{ m.table }}</td>
+                        <td class="mono"><strong>{{ m.total_records }}</strong></td>
+                        <td><span class="badge badge-confirmed">{{ m.confirmed }}</span></td>
+                        <td><span class="badge badge-pending">{{ m.pending }}</span></td>
+                        <td><span class="badge badge-rejected">{{ m.rejected }}</span></td>
+                        <td><span class="badge badge-normal">{{ m.status }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Tab 2: User Management -->
+<div id="tab-users" class="tab-panel">
+    <div class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Create New User</h3>
+                    <p class="card-subtitle">Assign admin or normal user role with PBKDF2-SHA256 hashed password</p>
+                </div>
+            </div>
+            <form onsubmit="createUser(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" id="new-username" class="form-control" required placeholder="e.g. scientist1">
+                    </div>
+                    <div class="form-group">
+                        <label>Full Name</label>
+                        <input type="text" id="new-fullname" class="form-control" required placeholder="Dr. Maya Kapoor">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" id="new-email" class="form-control" required placeholder="maya@pharmawaste.demo">
+                    </div>
+                    <div class="form-group">
+                        <label>Password (min 6 chars)</label>
+                        <input type="password" id="new-password" class="form-control" required minlength="6">
+                    </div>
+                    <div class="form-group">
+                        <label>Role</label>
+                        <select id="new-role" class="form-control">
+                            <option value="user">user</option>
+                            <option value="admin">admin</option>
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary" style="margin-top:14px;">Create User Account</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div>
+                    <h3 class="card-title">Registered Accounts ({{ users|length }})</h3>
+                    <p class="card-subtitle">Manage user roles, activation status, and access</p>
+                </div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td>
+                                <strong>{{ u.username }}</strong>
+                                <div style="font-size:12px; color:var(--text-secondary);">{{ u.full_name }}</div>
+                                <div class="mono" style="font-size:11px; color:var(--text-muted);">{{ u.email }}</div>
+                            </td>
+                            <td>
+                                <span class="badge {% if u.role == 'admin' %}badge-gold{% else %}badge-purple{% endif %}">{{ u.role }}</span>
+                            </td>
+                            <td>
+                                <span class="badge {% if u.is_active %}badge-normal{% else %}badge-alert{% endif %}">
+                                    {{ 'Active' if u.is_active else 'Disabled' }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if u.id != active_user.id %}
+                                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                    <button type="button" class="btn btn-sm btn-outline"
+                                        onclick="toggleUserRole({{ u.id }}, '{{ 'user' if u.role == 'admin' else 'admin' }}', {{ u.is_active }})">
+                                        Make {{ 'User' if u.role == 'admin' else 'Admin' }}
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline"
+                                        onclick="toggleUserRole({{ u.id }}, '{{ u.role }}', {{ 0 if u.is_active else 1 }})">
+                                        {{ 'Disable' if u.is_active else 'Enable' }}
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-reject" onclick="deleteUser({{ u.id }}, '{{ u.username }}')">Delete</button>
+                                </div>
+                                {% else %}
+                                <span style="font-size:12px; color:var(--text-muted);">Current Session</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tab 3: Dataset Inspector -->
+<div id="tab-datasets" class="tab-panel">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">SQLite Synthetic Dataset Inspector</h3>
+                <p class="card-subtitle">Live preview of records stored in each database table</p>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+                <select id="dataset-selector" class="form-control" style="width:auto;" onchange="loadDatasetPreview()">
+                    {% for ds in datasets %}
+                    <option value="{{ ds }}">{{ ds }}</option>
+                    {% endfor %}
+                </select>
+                <button type="button" class="btn btn-sm btn-primary" onclick="loadDatasetPreview()">Load Table</button>
+            </div>
+        </div>
+        <div id="dataset-count-label" style="font-size:12.5px; color:var(--text-secondary); margin-bottom:10px;"></div>
+        <div class="table-wrap" id="dataset-table-container">
+            <p style="padding:16px; color:var(--text-muted);">Select a dataset to view live SQLite rows.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Tab 4: Activity Audit Log -->
+<div id="tab-logs" class="tab-panel">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Full Activity &amp; Human Review Audit Log</h3>
+                <p class="card-subtitle">Immutable trail of logins, AI runs, admin edits, and Confirm/Reject decisions</p>
+            </div>
+            <select id="log-module-filter" class="form-control" style="width:auto;" onchange="filterLogs()">
+                <option value="All">All Modules</option>
+                <option>Drug Discovery</option>
+                <option>Clinical Trials</option>
+                <option>Manufacturing Quality</option>
+                <option>Pharmacovigilance</option>
+                <option>Supply Chain</option>
+                <option>Authentication</option>
+                <option>Admin Panel</option>
+            </select>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Timestamp</th>
+                        <th>User</th>
+                        <th>Module</th>
+                        <th>Action</th>
+                        <th>Entity</th>
+                        <th>Decision</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+                <tbody id="admin-logs-tbody">
+                    {% for log in logs %}
+                    <tr>
+                        <td class="mono">{{ log.id }}</td>
+                        <td class="mono">{{ log.created_at }}</td>
+                        <td><strong>{{ log.username }}</strong> ({{ log.user_role }})</td>
+                        <td><span class="badge badge-purple">{{ log.module }}</span></td>
+                        <td class="mono">{{ log.action }}</td>
+                        <td class="mono">{{ log.entity_id }}</td>
+                        <td>
+                            {% if log.decision == 'Confirmed' %}
+                                <span class="badge badge-confirmed">Confirmed</span>
+                            {% elif log.decision == 'Rejected' %}
+                                <span class="badge badge-rejected">Rejected</span>
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td>{{ log.details }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function switchAdminTab(tabName, btn) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(`tab-${tabName}`).classList.add("active");
+    btn.classList.add("active");
+    if (tabName === "datasets") {
+        loadDatasetPreview();
+    }
+}
+
+async function createUser(e) {
+    e.preventDefault();
+    const payload = {
+        username: document.getElementById("new-username").value,
+        full_name: document.getElementById("new-fullname").value,
+        email: document.getElementById("new-email").value,
+        password: document.getElementById("new-password").value,
+        role: document.getElementById("new-role").value,
+    };
+    try {
+        const res = await apiJson("/api/admin/users", {
+            method: "POST",
+            body: JSON.stringify(payload),
+        });
+        showToast(`Created user '${res.user.username}' (${res.user.role}).`);
+        setTimeout(() => window.location.reload(), 650);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function toggleUserRole(userId, role, isActive) {
+    try {
+        await apiJson(`/api/admin/users/${userId}`, {
+            method: "PATCH",
+            body: JSON.stringify({ role: role, is_active: Boolean(isActive) }),
+        });
+        showToast("User permissions updated.");
+        setTimeout(() => window.location.reload(), 550);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function deleteUser(userId, username) {
+    if (!confirm(`Delete user '${username}'?`)) return;
+    try {
+        await apiJson(`/api/admin/users/${userId}`, { method: "DELETE" });
+        showToast(`Deleted user '${username}'.`);
+        setTimeout(() => window.location.reload(), 550);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function loadDatasetPreview() {
+    const ds = document.getElementById("dataset-selector").value;
+    try {
+        const res = await apiJson(`/api/admin/datasets/${ds}`);
+        document.getElementById("dataset-count-label").textContent = `Table '${res.dataset}' — ${res.count} row(s) loaded`;
+        const container = document.getElementById("dataset-table-container");
+        if (!res.rows.length) {
+            container.innerHTML = "<p style='padding:16px;'>No rows found.</p>";
+            return;
+        }
+        const cols = Object.keys(res.rows[0]);
+        let html = "<table><thead><tr>" + cols.map(c => `<th>${escapeHtml(c)}</th>`).join("") + "</tr></thead><tbody>";
+        for (const row of res.rows.slice(0, 30)) {
+            html += "<tr>" + cols.map(c => {
+                const val = String(row[c] ?? "");
+                return `<td style="max-width:240px; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(val.slice(0, 110))}${val.length > 110 ? "..." : ""}</td>`;
+            }).join("") + "</tr>";
+        }
+        html += "</tbody></table>";
+        container.innerHTML = html;
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function filterLogs() {
+    const mod = document.getElementById("log-module-filter").value;
+    try {
+        const res = await apiJson(`/api/admin/activity-logs?module=${encodeURIComponent(mod)}`);
+        const tbody = document.getElementById("admin-logs-tbody");
+        tbody.innerHTML = res.logs.map(log => {
+            const decBadge = log.decision === "Confirmed"
+                ? `<span class="badge badge-confirmed">Confirmed</span>`
+                : log.decision === "Rejected"
+                ? `<span class="badge badge-rejected">Rejected</span>`
+                : "—";
+            return `<tr>
+                <td class="mono">${log.id}</td>
+                <td class="mono">${escapeHtml(log.created_at)}</td>
+                <td><strong>${escapeHtml(log.username)}</strong> (${escapeHtml(log.user_role)})</td>
+                <td><span class="badge badge-purple">${escapeHtml(log.module)}</span></td>
+                <td class="mono">${escapeHtml(log.action)}</td>
+                <td class="mono">${escapeHtml(log.entity_id)}</td>
+                <td>${decBadge}</td>
+                <td>${escapeHtml(log.details)}</td>
+            </tr>`;
+        }).join("");
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+
+async function resetDemoData() {
+    if (!confirm("Reset all synthetic demo datasets back to initial seeded state?")) return;
+    try {
+        await apiJson("/api/admin/reset-demo-data", { method: "POST" });
+        showToast("Synthetic demo datasets reset successfully.");
+        setTimeout(() => window.location.reload(), 650);
+    } catch (err) {
+        showToast(err.message, true);
+    }
+}
+</script>
+{% endblock %}
